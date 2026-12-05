@@ -11,7 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#define TREE_CHAR = '#';
+#define TREE_CHAR '#'
 
 // would be nice to just read it all in one go
 void getFileRowsAndCols(FILE* file, int* rows, int* cols) {
@@ -20,15 +20,15 @@ void getFileRowsAndCols(FILE* file, int* rows, int* cols) {
 
     do
     {
-        ch = fgetc(file);
-        current_line_length += 1;
-        if (ch == '\n') {
-            (*rows)++;
-            if (*cols < current_line_length) {
-              *cols = current_line_length;
-            }
-            current_line_length = 0;
+      ch = fgetc(file);
+      current_line_length += 1;
+      if (ch == '\n') {
+        (*rows)++;
+        if (*cols < current_line_length) {
+          *cols = current_line_length;
         }
+        current_line_length = 0;
+      }
     } while (ch != EOF);
 
     // we dont care about the newline
@@ -54,7 +54,7 @@ void populateGrid(FILE* file, char* grid, int rows, int cols) {
 
 void printGrid(char* grid, int rows, int cols) {
   int i, j;
-  for (i = 0; i < rows; i++) {
+  for(i = 0; i < rows; i++) {
     for(j = 0; j < cols; j++) {
       printf("%c", grid[i * cols + j]);
     }
@@ -62,17 +62,63 @@ void printGrid(char* grid, int rows, int cols) {
   }
 }
 
+char gridValueAt(char* grid, int cols, int row, int col) {
+  return grid[row * cols + col];
+}
+
+int squaresFor(char* grid, int rows, int cols, int row, int col) {
+  if(gridValueAt(grid, cols, row, col) != TREE_CHAR) {
+    return 0;
+  }
+
+  int squareCount = 0;
+  int bottomRightRow = row;
+  int bottomRightCol = col;
+  while(1) {
+    bottomRightRow++;
+    bottomRightCol++;
+
+    // return if the next biggest square is out of bounds
+    if(bottomRightRow > rows - 1 || bottomRightCol > cols - 1) {
+      return squareCount;
+    }
+
+    // check bottom right is a tree
+    if(gridValueAt(grid, cols, bottomRightRow, bottomRightCol) != TREE_CHAR) {
+      continue;
+    }
+
+    // check top right is a tree
+    if(gridValueAt(grid, cols, row, bottomRightCol) != TREE_CHAR) {
+      continue;
+    }
+
+    // check bottom left is a tree
+    if(gridValueAt(grid, cols, bottomRightRow, col) != TREE_CHAR) {
+      continue;
+    }
+
+    squareCount++;
+  }
+}
+
+
+
 int main() {
   int rows = 0, cols = 0;
   FILE *file = fopen("input.txt", "r");
   getFileRowsAndCols(file, &rows, &cols);
 
-  //printf("rows: %i\n", rows);
-  //printf("cols: %i\n", cols);
-
   char *grid = malloc(rows * cols);
   populateGrid(file, grid, rows, cols);
-  printGrid(grid, rows, cols);
+
+  int acc = 0, i = 0, j = 0;
+  for (i = 0; i < rows; i++) {
+    for(j = 0; j < cols; j++) {
+      acc += squaresFor(grid, rows, cols, i, j);
+    }
+  }
+  printf("total: %i\n", acc);
 
   return 0;
 }
