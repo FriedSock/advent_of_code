@@ -13,7 +13,6 @@
 #include <stdbool.h>
 
 #define TREE_CHAR '#'
-#define OUT_OF_BOUNDS_CHAR 'O'
 
 // would be nice to just read it all in one go
 void getFileRowsAndCols(FILE* file, int* rows, int* cols) {
@@ -45,6 +44,8 @@ void populateGrid(FILE* file, char* grid, int rows, int cols) {
   for (i = 0; i < rows; i++) {
     for(j = 0; j < cols + 1; j++) {
       ch = fgetc(file);
+      if(ch == '\n')
+        continue;
       grid[i * cols + j] = ch;
     }
   }
@@ -75,8 +76,8 @@ int squaresFor(char* grid, int rows, int cols, int row, int col) {
     int bottomLeftRow = row + size;
     int bottomLeftCol = col;
 
-    // The square is wider or longer than the grid so we can stop looking
-    if(col + size >= cols && row + size >= rows)
+    // The square is wider than the grid so we can stop looking
+    if(row + size >= rows)
       return squareCount;
 
     int i;
@@ -101,6 +102,7 @@ int squaresFor(char* grid, int rows, int cols, int row, int col) {
 int main() {
   int rows = 0, cols = 0;
   FILE *file = fopen("input.txt", "r");
+
   getFileRowsAndCols(file, &rows, &cols);
 
   char *grid = malloc(rows * cols);
