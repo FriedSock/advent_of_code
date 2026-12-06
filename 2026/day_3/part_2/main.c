@@ -10,6 +10,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdbool.h>
 
 #define TREE_CHAR '#'
 #define OUT_OF_BOUNDS_CHAR 'O'
@@ -44,42 +45,20 @@ void populateGrid(FILE* file, char* grid, int rows, int cols) {
   for (i = 0; i < rows; i++) {
     for(j = 0; j < cols + 1; j++) {
       ch = fgetc(file);
-      if (ch == 35) {
-        grid[i * cols + j] = '#';
-      } else if (ch == '.') {
-        grid[i * cols + j] = '.';
-      }
+      grid[i * cols + j] = ch;
     }
   }
 }
 
-void printGrid(char* grid, int rows, int cols) {
-  int i, j;
-  for(i = 0; i < rows; i++) {
-    for(j = 0; j < cols; j++) {
-      printf("%c", grid[i * cols + j]);
-    }
-    printf("\n");
-  }
-}
-
-char gridValueAt(char* grid, int rows, int cols, int row, int col) {
+bool gridValueIs(char* grid, int rows, int cols, int row, int col, char targetChar) {
   if(col >= cols || row >= rows || row < 0 || col < 0)
-    return OUT_OF_BOUNDS_CHAR;
+    return false;
 
-  return grid[row * cols + col];
+  return grid[row * cols + col] == targetChar;
 }
-
-#define ROTATE_AND_CONTINUE\
-        topRightRow += 1;\
-        topRightCol -=1;\
-        bottomRightCol -= 2;\
-        bottomLeftRow -=1;\
-        bottomLeftCol -= 1;\
-        continue;
 
 int squaresFor(char* grid, int rows, int cols, int row, int col) {
-  if(gridValueAt(grid, rows, cols, row, col) != TREE_CHAR) {
+  if(!gridValueIs(grid, rows, cols, row, col, TREE_CHAR)) {
     return 0;
   }
 
@@ -96,32 +75,28 @@ int squaresFor(char* grid, int rows, int cols, int row, int col) {
     int bottomLeftRow = row + size;
     int bottomLeftCol = col;
 
-    // The square is wider than the grid - there must be an
-    // easier way of short circuiting
-    if(size == cols)
+    // The square is wider or longer than the grid so we can stop looking
+    if(col + size >= cols && row + size >= rows)
       return squareCount;
 
     int i;
     for(i = 0; i < size; i++) {
-      if(gridValueAt(grid, rows, cols, bottomRightRow, bottomRightCol) != TREE_CHAR) {
-        ROTATE_AND_CONTINUE
+      if (gridValueIs(grid, rows, cols, bottomRightRow, bottomRightCol, TREE_CHAR) &&
+          gridValueIs(grid, rows, cols, topRightRow, topRightCol, TREE_CHAR) &&
+          gridValueIs(grid, rows, cols, bottomLeftRow, bottomLeftCol, TREE_CHAR)
+         )
+      {
+        squareCount++;
       }
 
-      if(gridValueAt(grid, rows, cols, topRightRow, topRightCol) != TREE_CHAR) {
-        ROTATE_AND_CONTINUE
-      }
-
-      if(gridValueAt(grid, rows, cols, bottomLeftRow, bottomLeftCol) != TREE_CHAR) {
-        ROTATE_AND_CONTINUE
-      }
-
-      squareCount++;
-      ROTATE_AND_CONTINUE
+      topRightRow += 1;
+      topRightCol -=1;
+      bottomRightCol -= 2;
+      bottomLeftRow -=1;
+      bottomLeftCol -= 1;
     }
   }
 }
-
-
 
 int main() {
   int rows = 0, cols = 0;
