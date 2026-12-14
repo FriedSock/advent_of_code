@@ -1,12 +1,3 @@
-# SPDX-License-Identifier: MIT AND LicenseRef-NoAiLicense-Addendum
-# SPDX-FileCopyrightText: 2026 Jack Bracewell
-#
-# This file is licensed under the MIT License with the NoAiLicense Addendum.
-# You may use, modify, and distribute this file under the MIT License terms,
-# EXCEPT that this file may NOT be used to train, fine-tune, validate, or
-# otherwise improve any machine learning, generative AI, large language model
-# (LLM), or similar technology, whether existing or yet to be invented.
-# See LICENSE for full terms
 
 EXACT = ->(x, y) { [x, y] }
 
@@ -19,6 +10,23 @@ BETWEEN = ->(point1, point2) do
   x1, y1 = *$instructions[point1].call
   x2, y2 = *$instructions[point2].call
   [(x1 + x2) / 2, (y1 + y2) / 2]
+end
+
+# HVQP is between JVC and X
+# =  X is reverse between HVQP and JVC
+# AND JVC is reverse between HVQP and X
+#
+# HVQP.x = (X.x + JVC.x) / 2
+# HVQP.y = (X.y + JVX.y) / 2
+
+# 2 HVQP.x = X.x + JVC.x
+# X.x = 2HVQP.x - JVC.x
+# X.y = 2HVQP.y - JVC.y
+
+REVERSE_BETWEEN = ->(point1, point2) do
+  x1, y1 = *$instructions[point1].call
+  x2, y2 = *$instructions[point2].call
+  [(2*x1) - x2, (2*y1) - y2]
 end
 
 Formula = Struct.new(:name, :function, :args) do
@@ -48,6 +56,13 @@ def parse_instruction(command)
       function: RELATIVE,
       args: [matches[2].to_i, matches[3].to_i, matches[4]]
     )
+
+    # if A is x,y from B, B is also -x,-y from A
+    $instructions[matches[4]] = Formula.new(
+      name: 'REVERSE_RELATIVE',
+      function: RELATIVE,
+      args: [-matches[2].to_i, -matches[3].to_i, matches[1]]
+    )
   end
 
   regex = /(\w+) is between (\w+) and (\w+)/
@@ -58,12 +73,25 @@ def parse_instruction(command)
       function: BETWEEN,
       args: [matches[2], matches[3]]
     )
+
+    # If we dont have a "normal" way of finding
+    # something, we can put a reverse instruction in
+    $instructions[matches[2]] ||= Formula.new(
+      name: 'REVERSE_BETWEEN',
+      function: REVERSE_BETWEEN,
+      args: [matches[1], matches[3]]
+    )
+    $instructions[matches[3]] ||= Formula.new(
+      name: 'REVERSE_BETWEEN',
+      function: REVERSE_BETWEEN,
+      args: [matches[1], matches[2]]
+    )
   end
 end
 
 data = DATA.read.split("\n")
 data.each { parse_instruction it }
-puts $instructions['SHOVEL'].call
+puts $instructions['X'].call
 
 __END__
 KDQ is between JRK and JNNTK
