@@ -175,69 +175,15 @@ typedef struct {
   int y;
 } Point;
 
-int max(const int numbers[], int n) {
-  int m = numbers[0];
-    for(int i = 1; i < n; i++) {
-      if(numbers[i] > m)
-        m = numbers[i];
-    }
-  return m;
-}
-
-int min(const int numbers[], int n) {
-  int m = numbers[0];
-    for(int i = 1; i < n; i++) {
-      if(numbers[i] < m)
-        m = numbers[i];
-    }
-  return m;
-}
-
-Point triliterate(int xs[], int ys[], int ds[], int count) {
-  int us[count];
-  int vs[count];
-
-  // u = x + y
-  // v = x - y
-  for(int i=0; i<count; i++) {
-    us[i] = xs[i] + ys[i];
-    vs[i] = xs[i] - ys[i];
-  }
-
-  int umins[count];
-  int umaxes[count];
-  int vmins[count];
-  int vmaxes[count];
-
-  for(int i=0; i<count; i++) {
-    umins[i] = us[i] - ds[i];
-    umaxes[i] = us[i] + ds[i];
-    vmins[i] = vs[i] - ds[i];
-    vmaxes[i] = vs[i] + ds[i];
-  }
-
-  int u1 = max(umins, count);
-  int u2 = min(umaxes, count);
-  printf("u1: %i\n", u1);
-  printf("u2: %i\n", u2);
-
-
-  int v1 = max(vmins, count);
-  int v2 = min(vmaxes, count);
-  printf("v1: %i\n", v1);
-  printf("v2: %i\n", v2);
-
-  int x = (u1 + v1) / 2;
-  int y = (u1 - v1) / 2;
-
-  return (Point){.x = x, .y = y};
-}
-
 int find_adjascent_corner(const int nodes[][4], int found_corner, int square_width) {
+  int address = found_corner + 1;
   while(1) {
-    int candidate = find_corner(nodes, ++found_corner);
-    if(get_bfs_distance(nodes, found_corner, candidate) == square_width)
+    int candidate = find_corner(nodes, address);
+    if(get_bfs_distance(nodes, found_corner, candidate) == square_width) {
       return candidate;
+    } else {
+      address = candidate + 1;
+    }
   }
 }
 
@@ -274,42 +220,115 @@ Point relative_position_of_node(const int nodes[][4], int corner1, int corner2, 
     return (Point){.x = x, .y = y};
 }
 
+// (x, y) -> (y, 40 - x) -> (40 - x, 40 - y) -> (40 - y, x)
+Point rotate_clockwise(Point point, int steps, int square_width) {
+  int x, y;
+  switch (steps) {
+    case 0:
+      x = point.x;
+      y = point.y;
+      break;
+    case 1:
+      x = point.y;
+      y = square_width - point.x;
+      break;
+    case 2:
+      x = square_width - point.x;
+      y = square_width - point.y;
+      break;
+    case 3:
+      x = square_width - point.y;
+      y = point.x;
+      break;
+  }
+  return (Point){.x = x, .y = y};
+}
+
+Point calculate_offset(Point point1, Point point2) {
+  int x = point1.x - point2.x;
+  int y = point1.y - point2.y;
+  return (Point){.x = x, .y = y};
+}
+
+bool equal(Point point1, Point point2) {
+  return (point1.x == point2.x) && (point1.y == point2.y);
+};
+
+Point find_true_offset(const int nodes[][4], int corner, int adjascent_corner, int square_width, Point point1, Point point2, Point point3, int* rotation_steps, bool* flip_corners) {
+  Point offset;
+  for(int flip_corners=0; flip_corners<2; flip_corners++) {
+    if(flip_corners) {
+      int temp = corner;
+      corner = adjascent_corner;
+      adjascent_corner = temp;
+    }
+    for(*rotation_steps=0; *rotation_steps<4; (*rotation_steps)++) {
+      Point relative1 = relative_position_of_node(nodes, corner, adjascent_corner, square_width, 1);
+      relative1 = rotate_clockwise(relative1, *rotation_steps, square_width);
+      offset = calculate_offset(point1, relative1);
+
+      Point relative2 = relative_position_of_node(nodes, corner, adjascent_corner, square_width, 2);
+      relative2 = rotate_clockwise(relative2, *rotation_steps, square_width);
+      if (!equal(calculate_offset(point2, relative2), offset)) {
+        continue;
+      }
+
+      Point relative3 = relative_position_of_node(nodes, corner, adjascent_corner, square_width, 3);
+      relative3 = rotate_clockwise(relative3, *rotation_steps, square_width);
+      if (equal(calculate_offset(point3, relative3), offset)) {
+        return offset;
+      }
+    }
+  }
+  assert(false);
+}
+
 int main() {
   int nodes[2027][4] = {0};
   int total_nodes = 0;
 
   load_nodes("input.txt", nodes, &total_nodes);
 
-  int square_width = (int)sqrt(total_nodes);
-  int steps_required_to_center = square_width / 2;
+  // Square width is the maximum value of x or y using
+  // 0-based indexing, hence the -1;
+  int square_width = (int)sqrt(total_nodes) - 1;
 
   int corner = find_corner(nodes, 0);
   int adjascent_corner = find_adjascent_corner(nodes, corner, square_width);
-  int center = find_center(nodes, corner, steps_required_to_center, 0, 0);
 
-  Point relative_position_of_node_1 = relative_position_of_node(nodes, corner, adjascent_corner, square_width, 1);
-  printf("1: x: %i\n y: %i\n", relative_position_of_node_1.x, relative_position_of_node_1.y);
+  int rotation_steps;
+  bool flip_corners;
+  Point grid_offset = find_true_offset(
+    nodes,
+    corner,
+    adjascent_corner,
+    square_width,
+    (Point){.x = 47, .y = 30},
+    (Point){.x = 29, .y = 59},
+    (Point){.x = 56, .y = 35},
+    &rotation_steps,
+    &flip_corners
+  );
 
-  // coordinates 47,30
-  int d1 = get_bfs_distance(nodes, 1, 2026);
-  printf("d1: %i\n", d1);
+  if(flip_corners) {
+    int temp = corner;
+    corner = adjascent_corner;
+    adjascent_corner = temp;
+  }
 
-  // coordinates 29,59
-  int d2 = get_bfs_distance(nodes, 2, 2026);
-  printf("d2: %i\n", d2);
+  Point r2026 = relative_position_of_node(
+    nodes,
+    corner,
+    adjascent_corner,
+    square_width,
+    2026
+  );
+  r2026 = rotate_clockwise(r2026, rotation_steps, square_width);
 
-  // coordinates 56,35
-  int d3 = get_bfs_distance(nodes, 3, 2026);
-  printf("d3: %i\n", d3);
+  int x = r2026.x + grid_offset.x;
+  int y = r2026.y + grid_offset.y;
 
-  /*
-  int xs[] = {47, 29, 56, 41, 41};
-  int ys[] = {30, 59, 35, 41, 0};
-  int ds[] = {d1, d2, d3, dc1, dc2};
-  Point p = triliterate(xs, ys, ds, 5);
-  */
-
-  //printf("x: %i, y: %i\n", p.x, p.y);
+  printf("x: %i, y: %i\n", x, y);
 
   return 0;
 }
